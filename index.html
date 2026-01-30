@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Private Chat</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+body {
+  margin:0; font-family:-apple-system, BlinkMacSystemFont;
+  background:#0e1621; color:#fff;
+}
+header {
+  padding:14px; background:#1f2c3c; text-align:center;
+}
+#chat {
+  display:flex; flex-direction:column; height:100vh;
+}
+#messages {
+  flex:1; overflow-y:auto; padding:10px;
+}
+.msg {
+  max-width:70%; margin:6px 0; padding:10px 14px;
+  border-radius:16px;
+}
+.me { background:#2b5278; margin-left:auto; }
+.other { background:#1c2b3a; }
+footer {
+  display:flex; gap:6px; padding:10px; background:#1f2c3c;
+}
+input {
+  flex:1; padding:10px; border-radius:20px; border:none;
+}
+button {
+  width:44px; height:44px; border-radius:50%;
+  border:none; background:#3390ec; color:#fff;
+}
+.circle {
+  width:160px; height:160px; border-radius:50%;
+  background:#3390ec; display:flex; align-items:center; justify-content:center;
+}
+</style>
+</head>
+<body>
+<div id="chat">
+<header>Private Chat</header>
+<div id="messages"></div>
+<footer>
+<input id="text" placeholder="Сообщение"/>
+<button onclick="send()">➤</button>
+</footer>
+</div>
+
+<script>
+const supabase = supabaseJs.createClient(
+  "https://zgyyebndcicgmrqrkvpy.supabase.co",
+  "sb_publishable_RRGPm1-pgQflLNOxvdYV0g_HvE74ccT"
+);
+
+const uid = localStorage.uid || (localStorage.uid = crypto.randomUUID());
+
+async function load() {
+  const { data } = await supabase
+    .from("messages")
+    .select("*")
+    .order("created_at");
+  document.getElementById("messages").innerHTML = "";
+  data.forEach(addMsg);
+}
+
+function addMsg(m) {
+  const d = document.createElement("div");
+  d.className = "msg " + (m.sender_id===uid ? "me":"other");
+  d.textContent = m.text;
+  messages.appendChild(d);
+  messages.scrollTop = messages.scrollHeight;
+}
+
+async function send() {
+  const t = text.value.trim();
+  if(!t) return;
+  await supabase.from("messages").insert({
+    text:t,
+    sender_id:uid
+  });
+  text.value="";
+}
+
+supabase
+  .channel("chat")
+  .on("postgres_changes", { event:"INSERT", schema:"public", table:"messages" }, payload => {
+    addMsg(payload.new);
+  })
+  .subscribe();
+
+load();
+</script>
+</body>
+</html>
